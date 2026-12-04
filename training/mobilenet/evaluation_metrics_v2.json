@@ -1,0 +1,113 @@
+{
+    "keras_model": {
+        "train_accuracy": 0.990326,
+        "train_loss": 0.029717,
+        "val_accuracy": 0.981381,
+        "val_loss": 0.057191,
+        "test_accuracy": 0.967803,
+        "test_loss": 0.11997,
+        "classification_report": {
+            "Metal": {
+                "precision": 0.925531914893617,
+                "recall": 0.9886363636363636,
+                "f1-score": 0.9560439560439561,
+                "support": 176.0
+            },
+            "Paper": {
+                "precision": 0.9392523364485982,
+                "recall": 0.9663461538461539,
+                "f1-score": 0.95260663507109,
+                "support": 208.0
+            },
+            "Plastic": {
+                "precision": 0.9892966360856269,
+                "recall": 0.9627976190476191,
+                "f1-score": 0.975867269984917,
+                "support": 672.0
+            },
+            "accuracy": 0.9678030303030303,
+            "macro avg": {
+                "precision": 0.9513602958092807,
+                "recall": 0.9725933788433788,
+                "f1-score": 0.9615059536999877,
+                "support": 1056.0
+            },
+            "weighted avg": {
+                "precision": 0.968811972019059,
+                "recall": 0.9678030303030303,
+                "f1-score": 0.9679817441177909,
+                "support": 1056.0
+            }
+        },
+        "confusion_matrix": [
+            [
+                174,
+                0,
+                2
+            ],
+            [
+                2,
+                201,
+                5
+            ],
+            [
+                12,
+                13,
+                647
+            ]
+        ]
+    },
+    "tflite_fp32_model": {
+        "test_accuracy": 0.967803,
+        "classification_report": {
+            "Metal": {
+                "precision": 0.925531914893617,
+                "recall": 0.9886363636363636,
+                "f1-score": 0.9560439560439561,
+                "support": 176.0
+            },
+            "Paper": {
+                "precision": 0.9392523364485982,
+                "recall": 0.9663461538461539,
+                "f1-score": 0.95260663507109,
+                "support": 208.0
+            },
+            "Plastic": {
+                "precision": 0.9892966360856269,
+                "recall": 0.9627976190476191,
+                "f1-score": 0.975867269984917,
+                "support": 672.0
+            },
+            "accuracy": 0.9678030303030303,
+            "macro avg": {
+                "precision": 0.9513602958092807,
+                "recall": 0.9725933788433788,
+                "f1-score": 0.9615059536999877,
+                "support": 1056.0
+            },
+            "weighted avg": {
+                "precision": 0.968811972019059,
+                "recall": 0.9678030303030303,
+                "f1-score": 0.9679817441177909,
+                "support": 1056.0
+            }
+        },
+        "confusion_matrix": [
+            [
+                174,
+                0,
+                2
+            ],
+            [
+                2,
+                201,
+                5
+            ],
+            [
+                12,
+                13,
+                647
+            ]
+        ]
+    }
+}

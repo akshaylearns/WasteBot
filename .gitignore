@@ -1,0 +1,34 @@
+# Local project archive and original academic submissions
+/archive/
+/Documents/
+/Mobilenet/
+/Mobilenet.zip
+/Yolofinal/
+
+# Generated files and local environments
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+build/
+.gradle/
+.cxx/
+*.log
+/mobile/analysis_output.txt
+/mobile/issues.txt
+/wastebot_pi/*.jpg
+/wastebot_pi/*.png
+/training/**/Dataset/
+/training/**/WasteDataset/
+/training/**/runs/
+/training/**/*.pt
+/training/**/*.keras
+/training/**/*.tflite
+/training/**/*.onnx
+
+# Alternative checkpoints from earlier experiments
+/wastebot_pi/ai/*.keras
+/wastebot_pi/ai/*.pt
+/wastebot_pi/ai/yolov8n.onnx
+/wastebot_pi/ai/mobilenetclassifier.tflite
+/wastebot_pi/ai/waste_classifier_mobilenet_int8.tflite

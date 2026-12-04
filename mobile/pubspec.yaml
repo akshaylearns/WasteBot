@@ -1,0 +1,29 @@
+name: wastebot_app
+description: WasteBot UI - Standby + Active Mode
+publish_to: "none"
+
+environment:
+  sdk: ">=3.8.0 <4.0.0"
+  flutter: ">=3.32.0"
+
+dependencies:
+  flutter:
+    sdk: flutter
+  intl: ^0.20.2
+  flutter_riverpod: ^2.3.6
+  cupertino_icons: ^1.0.5
+  flutter_mjpeg: ^2.0.4
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^2.0.0
+
+flutter:
+  uses-material-design: true
+
+  assets:
+    - assets/images/logo.png
+    - assets/images/robot.png
+    - assets/images/camera_placeholder.png
+    - assets/images/cover.png
