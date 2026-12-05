@@ -5,6 +5,7 @@ from pathlib import Path
 
 # Serial Communication (Pi <-> ESP32)
 SERIAL_PORT = '/dev/ttyUSB0'  # Adjust based on actual connection
+ARM_SERIAL_PORT = '/dev/ttyUSB1'  # Prefer a stable /dev/serial/by-id/ path for each board.
 SERIAL_BAUDRATE = 115200
 
 # App Communication (Pi <-> Mobile App)
@@ -29,7 +30,7 @@ MOBILENET_CONF_THRESHOLD = 0.7
 STATE_IDLE = "IDLE" # Added for Soft Start
 STATE_STANDBY = "STANDBY"
 STATE_ACTIVE = "ACTIVE"
-STATE_BUSY = "BUSY"
+STATE_ARM = "ARM"
 STATE_ERROR = "ERROR"
 
 # Bin Mappings
@@ -49,10 +50,6 @@ SPEED_MANUAL_FORWARD = 80     # User-controlled forward speed
 SPEED_MANUAL_BACKWARD = 80    # User-controlled backward speed
 SPEED_MANUAL_TURN = 180       # User-controlled turning speed
 
-# Detection Confirmation
-MIN_DETECTION_CYCLES = 1      # Require N consecutive detections to trigger BUSY
-DETECTION_SIMILARITY_THRESHOLD = 0.5  # IoU threshold for "same object" detection
-
 # Standby Scan Rate
 # How many seconds to wait between MobileNet ROI scans in STANDBY mode.
 # Increase to reduce false-positive risk on a biased model; decrease for faster reaction.
@@ -64,16 +61,9 @@ STANDBY_SCAN_INTERVAL = 2.0   # seconds (was 0.2 / 5 FPS)
 # to produce meaningful predictions and will be skipped to prevent bias spikes.
 ROI_MIN_VARIANCE = 15.0       # 0-255 scale; raise if model still misfires on background
 
-# Post-Stop Stabilization
-POST_STOP_WAIT_TIME = 1.0     # Seconds to wait after stopping before capturing clearer image
-
-# Visual Servoing
-VISUAL_SERVO_TOLERANCE_PX = 40 # Max pixel distance allowed between frames before grabbing
-MAX_VISUAL_SERVO_ATTEMPTS = 5  # Maximum attempts before skipping the grasp
-
 # Arm Control
 # Set to False to disable all arm/pick/drop commands from the main flow.
-# Use arm_demo.py separately to demonstrate the arm when this is False.
+# The app and arm_demo.py share this setting.
 ARM_ENABLED = True
 
 # ESP32 Hardware

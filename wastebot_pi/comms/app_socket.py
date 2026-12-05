@@ -13,6 +13,7 @@ class AppSocket:
         self.port = port
         self.mode_callback = mode_callback
         self.control_callback = control_callback
+        self.send_lock = threading.Lock()
         self.client_socket = None
         self.server_socket = None
         self.running = False
@@ -69,12 +70,12 @@ class AppSocket:
                             if kind == "STOP":
                                 break
                             if kind == "MODE" and data.get("value") in (
-                                config.STATE_IDLE, config.STATE_STANDBY, config.STATE_ACTIVE
+                                config.STATE_IDLE, config.STATE_STANDBY, config.STATE_ACTIVE, config.STATE_ARM
                             ):
                                 session_started = True
                                 if self.mode_callback:
                                     self.mode_callback(data["value"])
-                            elif kind == "CONTROL" and session_started and self.control_callback:
+                            elif kind in ("CONTROL", "ARM") and session_started and self.control_callback:
                                 self.control_callback(data)
                 except OSError as exc:
                     self.logger.info("Client %s disconnected: %s", addr, exc)
@@ -88,6 +89,7 @@ class AppSocket:
         client = self.client_socket
         if client is not None:
             try:
-                client.sendall((json.dumps(msg_dict) + "\n").encode("utf-8"))
+                with self.send_lock:
+                    client.sendall((json.dumps(msg_dict) + "\n").encode("utf-8"))
             except OSError as exc:
                 self.logger.info("Could not deliver status: %s", exc)

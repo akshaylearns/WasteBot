@@ -5,6 +5,10 @@
 /Mobilenet.zip
 /Yolofinal/
 
+# Ultralytics local runtime settings
+/Ultralytics/
+/yolov8*.pt
+
 # Generated files and local environments
 __pycache__/
 *.py[cod]

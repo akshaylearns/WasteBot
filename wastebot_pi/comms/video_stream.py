@@ -37,7 +37,7 @@ class VideoStreamer:
                     cv2.FONT_HERSHEY_SIMPLEX, 1, (255, 255, 255), 2)
         paused = self._jpeg_chunk(blank)
         while not self.stopped.is_set():
-            if self.state_machine and self.state_machine.state != config.STATE_ACTIVE:
+            if self.state_machine and self.state_machine.state not in (config.STATE_ACTIVE, config.STATE_ARM):
                 yield paused
                 self.stopped.wait(1)
             else:

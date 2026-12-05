@@ -1,0 +1,14 @@
+# Use a separate environment from the Raspberry Pi runtime.
+tensorflow==2.18.0
+protobuf>=4.25.3,<6
+numpy==1.26.4
+opencv-python==4.11.0.86
+ai-edge-litert==2.1.2
+scikit-learn==1.6.1
+matplotlib
+pillow
+scipy
+ultralytics==8.3.235
+onnx>=1.16,<1.19
+onnxruntime
+pyyaml

@@ -1,0 +1,155 @@
+{
+  "test_images": 1670,
+  "keras_tflite_agreement": 1.0,
+  "distinct_test_images_absent_from_train_and_valid": 1296,
+  "keras_model": {
+    "test_accuracy": 0.9784431137724551,
+    "classification_report": {
+      "Metal": {
+        "precision": 0.9833729216152018,
+        "recall": 0.9764150943396226,
+        "f1-score": 0.9798816568047337,
+        "support": 424.0
+      },
+      "Paper": {
+        "precision": 0.9741379310344828,
+        "recall": 0.9843205574912892,
+        "f1-score": 0.9792027729636048,
+        "support": 574.0
+      },
+      "Plastic": {
+        "precision": 0.9790732436472347,
+        "recall": 0.9747023809523809,
+        "f1-score": 0.976882923191648,
+        "support": 672.0
+      },
+      "accuracy": 0.9784431137724551,
+      "macro avg": {
+        "precision": 0.9788613654323065,
+        "recall": 0.9784793442610976,
+        "f1-score": 0.9786557843199954,
+        "support": 1670.0
+      },
+      "weighted avg": {
+        "precision": 0.9784685694069344,
+        "recall": 0.9784431137724551,
+        "f1-score": 0.9784416398509602,
+        "support": 1670.0
+      }
+    },
+    "confusion_matrix": [
+      [
+        414,
+        2,
+        8
+      ],
+      [
+        3,
+        565,
+        6
+      ],
+      [
+        4,
+        13,
+        655
+      ]
+    ],
+    "excluding_known_duplicates": {
+      "correct": 1265,
+      "total": 1296,
+      "accuracy": 0.9760802469135802,
+      "confusion_matrix": [
+        [
+          278,
+          2,
+          8
+        ],
+        [
+          3,
+          464,
+          4
+        ],
+        [
+          3,
+          11,
+          523
+        ]
+      ]
+    }
+  },
+  "tflite_fp32_model": {
+    "test_accuracy": 0.9784431137724551,
+    "classification_report": {
+      "Metal": {
+        "precision": 0.9833729216152018,
+        "recall": 0.9764150943396226,
+        "f1-score": 0.9798816568047337,
+        "support": 424.0
+      },
+      "Paper": {
+        "precision": 0.9741379310344828,
+        "recall": 0.9843205574912892,
+        "f1-score": 0.9792027729636048,
+        "support": 574.0
+      },
+      "Plastic": {
+        "precision": 0.9790732436472347,
+        "recall": 0.9747023809523809,
+        "f1-score": 0.976882923191648,
+        "support": 672.0
+      },
+      "accuracy": 0.9784431137724551,
+      "macro avg": {
+        "precision": 0.9788613654323065,
+        "recall": 0.9784793442610976,
+        "f1-score": 0.9786557843199954,
+        "support": 1670.0
+      },
+      "weighted avg": {
+        "precision": 0.9784685694069344,
+        "recall": 0.9784431137724551,
+        "f1-score": 0.9784416398509602,
+        "support": 1670.0
+      }
+    },
+    "confusion_matrix": [
+      [
+        414,
+        2,
+        8
+      ],
+      [
+        3,
+        565,
+        6
+      ],
+      [
+        4,
+        13,
+        655
+      ]
+    ],
+    "excluding_known_duplicates": {
+      "correct": 1265,
+      "total": 1296,
+      "accuracy": 0.9760802469135802,
+      "confusion_matrix": [
+        [
+          278,
+          2,
+          8
+        ],
+        [
+          3,
+          464,
+          4
+        ],
+        [
+          3,
+          11,
+          523
+        ]
+      ]
+    }
+  }
+}

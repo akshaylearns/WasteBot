@@ -1,31 +1,30 @@
 # WasteBot
 
-WasteBot is a final-year hardware project for collecting and sorting dry waste. An operator drives a four-wheel chassis from a Flutter app. A Raspberry Pi 4 uses a camera and two vision models to locate an item and classify its material. An ESP32 controls the wheels, robotic arm and sorting lid. The mechanism has destinations for **paper** and **plastic**. The classifier also recognizes **metal**, which the controller skips.
+WasteBot is a final-year hardware project for collecting and sorting dry waste. An operator drives a four-wheel chassis from a Flutter app. A Raspberry Pi 4 uses a camera and two vision models to locate an item and classify its material. A drive ESP32 controls the wheels. A second ESP32 controls the arm, gripper and sorting lid. The mechanism has destinations for **paper** and **plastic**. The classifier also recognizes **metal**, which the operator can release manually.
 
 ![Two views of the WasteBot chassis, electronics and bin from the final project report](docs/prototype.jpg)
 
-**Prototype status.** The team built the chassis and documented the phone-to-Pi connection. The single-ESP automatic pickup was unreliable on the physical prototype. The repository contains that controller with software corrections. Operator-triggered pickup using a second ESP32 is a proposed next iteration. The interim presentation also explored LiDAR and SLAM. The runtime here uses app-directed driving. [Two-controller feasibility study and bench plan](docs/pickup-study.md)
+**Prototype status.** The team built the chassis and documented the phone-to-Pi connection. The single-ESP automatic pickup was unreliable on the physical prototype. The current software gives the operator direct control of pickup through live video and uses a fixed pose for basket delivery. Both new firmwares have compiled. Physical grasp, direction signs, servo limits and basket alignment need bench verification. The earlier single-controller version is available at Git commit `5824f4c`. [Design background and bench plan](docs/pickup-study.md)
 
-## How it works
+## Pick up and sort an item
 
-| State | What happens |
-| --- | --- |
-| Idle | The Pi listens for an app mode request. A network discovery probe can connect and disconnect without starting the robot. |
-| Standby | The chassis is stationary. When YOLO sees an object near the center of the frame, MobileNet checks the center crop. A confident paper or plastic prediction can open the corresponding side of the lid. |
-| Active | The app provides steering and live video. YOLO locates candidates. The Pi stops the chassis and checks the target again after it settles. |
-| Busy | The Pi locks manual driving, checks the target crop and, if the arm is enabled, requests hover, grip, lid open, drop and lid close. It skips a lost target. A firmware reply confirms that a routine finished. Physical grasp and deposit still require observation. |
-| Error | A failed actuator command halts the sequence. Inspect the mechanism and link before selecting a mode again. After a UART reply timeout, restart the Pi controller to establish a fresh handshake. |
+1. In **Standby**, the stationary rover can sort a presented item by opening its lid. Choose **Activate** to drive with live video. Drive until the item is within reach.
+2. Tap **Control arm**. The Pi waits for the drive ESP32 to acknowledge Stop before enabling the arm controls. Video stays live.
+3. Use **Left**, **Right**, **Up** and **Down**. Each tap requests one bounded 5° jog. Left/right rotate the base, and up/down move the shoulder and coupled elbow. The arm starts folded at the upper limit. Watch the gripper as you position it.
+4. Tap **Grab**. YOLO locates the item and MobileNet classifies the crop from the same frame. With several detections, only one box enclosing the center of the image is accepted for classification. The Pi saves that material and closes the jaws at the current pose. The operator can continue jogging with the gripper closed.
+5. **Release** opens the jaws immediately at the current position. **Drop in basket** is available for a closed gripper with a saved paper or plastic classification. In one routine the arm lifts, selects the corresponding lid position, rotates to the fixed basket angle, releases, returns home and closes the lid. Metal, uncertain predictions and ambiguous targets remain eligible for manual release. Drive resumes with an open, parked arm.
 
-The app uses newline-delimited JSON over TCP port **5000**. It sends `MODE` and `CONTROL` messages and receives `STATUS`. Active-mode video uses MJPEG at `http://<pi-ip>:5001/video_feed`. The Pi talks to the ESP32 over USB serial at **115200 baud**. Startup uses `PING` / `INIT`. Wheel and lid commands return `ACK`. Arm operations return `DONE`. The current phone controls steer the chassis.
+The app uses newline-delimited JSON over TCP port **5000**. `MODE` selects drive, arm or standby. `CONTROL` addresses the wheels. Numbered `ARM` requests receive `ARM_RESULT`. The Pi permits one arm request at a time, discards queued requests on disconnect and never retries a physical motion automatically. Video uses MJPEG at `http://<pi-ip>:5001/video_feed`. An accepted basket sequence runs to completion on the arm ESP32 if the phone disconnects. A controller reply confirms that the commanded sequence finished. The hardware has no grasp sensor.
 
 ## Repository
 
 | Path | Contents |
 | --- | --- |
 | [wastebot_pi](wastebot_pi/) | Python controller, camera, ONNX detector, TFLite classifier, networking, mock server and hardware diagnostics |
-| [wastebot_esp32](wastebot_esp32/) | Single-controller Arduino sketch, motor driver, servo routines and pin assignments |
+| [wastebot_esp32](wastebot_esp32/) | Drive ESP32 Arduino sketch and TB6612FNG motor control |
+| [wastebot_arm_esp32](wastebot_arm_esp32/) | Arm ESP32 Arduino sketch, bounded joint jogs, gripper and fixed basket pose |
 | [mobile](mobile/) | Flutter application and tests. Android is the documented phone target. |
-| [training](training/) | MobileNetV2 training, evaluation and recorded metrics, plus a YOLO training/export example |
+| [training](training/) | Dataset audit, transfer learning and held-out evaluation for both models |
 | [docs](docs/) | Prototype photo, second-ESP study and [LinkedIn post draft](docs/linkedin-post.md) |
 
 ## Run the app without the robot
@@ -44,21 +43,21 @@ flutter pub get
 flutter run
 ```
 
-On a phone, connect to the same Wi-Fi and enter the computer’s LAN IP and port `5000`. On the standard Android emulator, use `10.0.2.2` for the host. Select **Activate**, then press a direction and Stop. Watch the commands in the mock terminal. Video and physical motion require the robot controller. The app’s locked dependencies require Flutter 3.32 or later and Dart 3.8 or later.
+On a phone, connect to the same Wi-Fi and enter the computer’s LAN IP and port `5000`. On the standard Android emulator, use `10.0.2.2` for the host. Select **Activate**, then press a direction and Stop. Tap **Control arm** to test each jog, Grab, Release and Drop in basket. The mock supplies a paper target and logs the commands. Video and physical motion require the robot controller. The app’s locked dependencies require Flutter 3.32 or later and Dart 3.8 or later.
 
 ## Bring up the hardware
 
-The final report lists a Raspberry Pi 4 (8 GB), camera, microSD, four geared DC motors, a 4WD chassis, TB6612FNG motor driver, ESP32, servo arm, battery and buck converters. The firmware defines **six arm/gripper outputs plus one lid output**. Check the actual harness against the firmware, especially where the bill of materials and physical assembly differ.
+The final report lists a Raspberry Pi 4 (8 GB), camera, microSD, four geared DC motors, a 4WD chassis, TB6612FNG motor driver, ESP32, servo arm, battery and buck converters. The revision uses two classic ESP32 boards and two USB serial connections. Move all six arm/gripper signals and the lid signal to the arm board. Check the actual harness against the firmware, especially where the bill of materials and physical assembly differ.
 
-| Classic ESP32 signal | GPIO |
+| Board and signal | GPIO |
 | --- | --- |
-| Left motor PWM, IN1, IN2 | 13, 12, 14 |
-| Right motor PWM, IN3, IN4 | 25, 26, 27 |
-| Base, shoulder, elbow | 32, 33, 4 |
-| Wrist, gripper tilt, gripper | 15, 16, 5 |
-| Sorting lid | 18 |
+| Drive board · Left motor PWM, IN1, IN2 | 13, 12, 14 |
+| Drive board · Right motor PWM, IN3, IN4 | 25, 26, 27 |
+| Arm board · Base, shoulder, elbow | 32, 33, 4 |
+| Arm board · Wrist, gripper tilt, gripper | 15, 16, 5 |
+| Arm board · Sorting lid | 18 |
 
-1. **Firmware.** In Arduino IDE, open [the sketch](wastebot_esp32/wastebot_esp32.ino) and select the classic **ESP32 Dev Module**. The verified build used Arduino-ESP32 **3.3.7**, ArduinoJson **7.4.3** and ESP32Servo **3.2.0**. Confirm the TB6612FNG standby input is enabled. Use a servo supply matched to the actuators and a common signal ground. The sketch commands home angles as it starts. Check clearance, lift the drive wheels and establish joint limits on the bench before enabling power to the actuators.
+1. **Firmware.** In Arduino IDE, upload [the drive sketch](wastebot_esp32/wastebot_esp32.ino) to the wheel controller and [the arm sketch](wastebot_arm_esp32/wastebot_arm_esp32.ino) to the servo controller. For each upload, select the classic **ESP32 Dev Module**. The verified build used Arduino-ESP32 **3.3.7**, ArduinoJson **7.4.3** and ESP32Servo **3.2.0**. Confirm the TB6612FNG standby input is enabled. Use a servo supply matched to the actuators and a common signal ground. The arm commands home angles on startup. With actuator power isolated, verify signal wiring. Then bench-check direction, end stops, lid angles, and the 180° basket pose in [arm configuration](wastebot_arm_esp32/config.h). Check clearance, lift the drive wheels and establish joint limits on the bench before enabling power to the actuators.
 2. **Pi environment.** Use 64-bit Raspberry Pi OS with a system Python supported by the LiteRT wheel. Bookworm with Python 3.11 is a suitable starting point. From the repository root, run the commands below. Setup uses the OS Picamera2 package for CSI cameras and a virtual environment that can see the system camera bindings. USB cameras use OpenCV.
 
    ```sh
@@ -67,8 +66,8 @@ The final report lists a Raspberry Pi 4 (8 GB), camera, microSD, four geared DC 
    ls -l /dev/serial/by-id/
    ```
 
-3. **Configuration.** In [config.py](wastebot_pi/config.py), check `SERIAL_PORT` (default `/dev/ttyUSB0`), camera dimensions (640 × 480), detection thresholds and drive PWM against the assembly. `ESP_ENABLED = False` simulates all ESP replies. `ARM_ENABLED = False` skips arm and lid commands from the Pi’s normal flow. Standalone hardware diagnostics can move actuators independently of these settings.
-4. **Controller.** Connect the ESP32 over USB, attach the camera and run the controller from the Pi folder.
+3. **Configuration.** Set `SERIAL_PORT` for the drive board and `ARM_SERIAL_PORT` for the arm board in [config.py](wastebot_pi/config.py). Defaults are `/dev/ttyUSB0` and `/dev/ttyUSB1`. Prefer stable USB identifiers. On startup the Pi verifies the reported DRIVE and ARM roles at 115200 baud. With the service stopped, run `venv/bin/python diag_serial.py` to check both links. `ESP_ENABLED = False` simulates both boards. `ARM_ENABLED = False` explicitly allows drive-only operation without the arm board.
+4. **Controller.** Connect both ESP32s over USB, attach the camera and run the controller from the Pi folder.
 
    ```sh
    bash run_wastebot.sh
@@ -84,18 +83,18 @@ The repository includes both runtime weights. [The ONNX detector](wastebot_pi/ai
 | --- | --- | --- |
 | Phase II report, §5.2.2 and saved v2 evaluation | 96.78% on 1,056 images | Image classification. The test split contained 176 metal, 208 paper and 672 plastic examples. [Saved metrics and confusion matrix](training/mobilenet/evaluation_metrics_v2.json) |
 | Desktop replay using the published Pi classifier | 1,634 / 1,670 correct (97.84%) | The available local test folder contained 424 metal, 574 paper and 672 plastic images. This is a different file set from the report. |
+| Same replay after excluding exact duplicates | 1,265 / 1,296 correct (97.61%) | Each test image counted once. Images whose bytes appeared in train or validation were excluded. Keras and the deployed FP32 TFLite model agreed on all 1,670 original predictions. [Replay metrics and confusion matrices](training/mobilenet/archive_replay_metrics.json) |
 | Physical pickup | Success rate unmeasured | The team observed unreliable automatic pickup. Neither image score measures correct-bin deposits. |
 
-**Training.** Running the robot requires only the bundled inference models. To repeat the MobileNet experiment with your own data, place `Dataset/{train,valid,test}/{Metal,Paper,Plastic}` beside [the training script](training/mobilenet/train_mobilenet_v2.py). Use a separate training environment with TensorFlow, NumPy, Matplotlib, scikit-learn and tqdm. Run the training script followed by [evaluate_all_v2.py](training/mobilenet/evaluate_all_v2.py). These scripts write checkpoints and metrics in their own folder. The [YOLO training/export example](training/yolo/train_and_export_waste.py) uses Ultralytics, CUDA device 0 and a one-class YOLO dataset specified by `training/yolo/WasteDataset/data.yaml`. Its one-epoch run illustrates export. Recreating the exact detector weights requires the corresponding training data and run. The ONNX metadata identifies the upstream Ultralytics license as AGPL-3.0. [Ultralytics licensing](https://www.ultralytics.com/license)
+The local archives contain **312 distinct image hashes shared by train and test for MobileNet and 317 for YOLO**. Byte comparisons can still miss related photos of the same object. A four-image test exercised the deployed YOLO export and evaluator. A representative, independently split detector benchmark is still needed. [Transfer-learning commands, split audit and model testing](training/README.md)
 
-## Software checks and corrections
+The ONNX file identifies its upstream Ultralytics license as AGPL-3.0. [Ultralytics licensing](https://www.ultralytics.com/license)
 
-From `wastebot_pi/` with the runtime dependencies installed, run `python -m unittest -v test_regressions`. From `mobile/`, run `flutter analyze` and `flutter test`. The Pi tests use a loopback TCP connection and simulated serial replies. The mobile tests exercise navigation from the splash screen and fragmented UTF-8 status messages. The checked-in code passed six Pi regression tests, two Flutter tests and Flutter static analysis. The Android debug APK built and the firmware compiled for the classic ESP32. A host smoke test ran the Pi entry point with both real models, a synthetic camera frame and simulated ESP replies. It exercised steering, MJPEG delivery and disconnect-to-Idle. Physical pickup remains to be validated on the bench.
+## Software checks
 
-- **Inference.** Corrected detector input scaling, preserved image proportions and mapped boxes back to camera coordinates. Paired the documented v2 classifier with its training labels and preprocessing. Removed the second softmax that suppressed confidence below the standby threshold.
-- **Pickup.** The Pi now waits for command-specific firmware replies, preserves the frame associated with the target, skips uncertain materials, and abandons a lost target. The ESP32 initializes joint outputs at home and uses dedicated motor PWM channels.
-- **Phone and Pi connection.** Fixed split JSON messages, device discovery ending the server, and manual drive commands crossing a mode change. The controller requests a wheel stop on disconnect. A running single-board arm movement can finish before the firmware reads its next command.
-- **Repository.** Separated the mobile app, training examples and public documentation. Git ignores the local datasets, training runs, virtual environments, generated builds, superseded notes and original academic submissions. The two inference weights are included for a fresh checkout.
+From `wastebot_pi/`, run `python -m unittest -v test_regressions` with runtime dependencies installed. From `mobile/`, run `flutter analyze`, `flutter test` and `flutter build apk --debug`. The checks exercise role identification, completion replies, mode changes, stale requests, manual release, class-dependent drop and phone controls.
+
+A desktop integration run used the bundled detector and classifier on an archived image, with both ESP32s simulated. The Pi identified plastic, served a decodable camera frame in Arm mode, acknowledged all four jogs, Grab, Release and the fixed drop, and returned to Idle on disconnect. For a physical bench trial, first confirm that driving is locked in Arm mode, then try each direction unloaded and verify both basket routes with lightweight samples. Count successful lifts and correct-bin deposits separately.
 
 ## Team and source material
 

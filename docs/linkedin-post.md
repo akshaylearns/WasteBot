@@ -1,10 +1,10 @@
-For our final-year Computer Science and Engineering project at St. Thomas College of Engineering & Technology, we built WasteBot, a four-wheel robot designed to collect and sort paper and plastic.
+Our final-year robot could recognize a plastic bottle in a camera frame. Getting the gripper around that bottle turned out to be the harder part.
 
-We split the work across a phone, a Raspberry Pi 4 and an ESP32. Our Flutter app connected to the Pi so an operator could steer the robot and see the camera feed. On the Pi, YOLO located potential waste and MobileNetV2 classified the material. The ESP32 controlled the wheels, arm and bin lid.
+At St. Thomas College of Engineering & Technology, our team built WasteBot, a four-wheel rover designed to collect paper and plastic. We used Flutter for driving and live video, a Raspberry Pi 4 for vision, and an ESP32 for the wheels, arm and sorting lid. YOLO located waste in the frame and MobileNetV2 classified the material.
 
-Our recorded MobileNetV2 evaluation reached 96.78% accuracy across 1,056 test images of metal, paper and plastic. The physical prototype taught us something the image test couldn’t tell us. Recognizing a bottle and getting it into the correct bin are two very different milestones. Automatic pickup proved unreliable on our single-controller setup.
+Automatic pickup was unreliable on our prototype. The camera and arm disagreed about where the jaws should go, and long servo movements occupied the shared controller. In the revised software, the arm has a dedicated ESP32. The operator can watch the feed, move left, right, up or down, then grab or release. Once the operator has a grip on paper or plastic, one tap runs the drop sequence for the basket mounted on the rover.
 
-The next design we’re exploring gives the arm its own ESP32 and lets the operator trigger a pickup from the phone. That would let us measure missed grasps, dropped items and correct-bin deposits one attempt at a time.
+Revisiting the training data taught us something too. Some of the same images appeared in both training and test folders. After excluding exact duplicates, the deployed classifier correctly identified 1,265 of 1,296 archive images. The next hardware trial will measure how often the robot lifts an item and delivers it to the right bin.
 
 WasteBot was a team project by Akshay Deepak Sudarshana, Athul Sathyan, Bhagya Lekshmi S and Christy Shiju George, guided by Dr. Ram Mohan N R.
 

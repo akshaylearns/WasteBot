@@ -1,4 +1,5 @@
 """Host-only checks. Run from wastebot_pi with python -m unittest test_regressions."""
+
 import json
 import queue
 import socket
@@ -11,6 +12,8 @@ import numpy as np
 from comms.app_socket import AppSocket
 from comms.esp_uart import ESPUART
 from core.state_machine import StateMachine
+from comms.comms_manager import CommsManager
+import config
 
 
 class AppConnectionTests(unittest.TestCase):
@@ -23,7 +26,7 @@ class AppConnectionTests(unittest.TestCase):
         addr = server.server_socket.getsockname()
         with socket.create_connection(addr):
             pass  # App discovery probe
-        for end in (b'', b'{"type":"STOP"}\n'):
+        for end in (b"", b'{"type":"STOP"}\n'):
             with socket.create_connection(addr) as client:
                 client.sendall(b'{"type":"MO')
                 client.sendall(b'DE","value":"ACTIVE"}\n{"type":"CONTROL","action":"LEFT"}\n' + end)
@@ -33,7 +36,8 @@ class AppConnectionTests(unittest.TestCase):
 
 
 class SerialDouble:
-    def __init__(self):
+    def __init__(self, role="DRIVE"):
+        self.role = role
         self.rx = queue.Queue()
         self.tx = queue.Queue()
         self.is_open = True
@@ -42,16 +46,18 @@ class SerialDouble:
         command = json.loads(data)["cmd"]
         self.tx.put(command)
         if command == "PING":
-            self.reply(status="INIT")
+            self.reply(status="INIT", role=self.role)
 
     def reply(self, **data):
-        self.rx.put(json.dumps(data).encode() + b'\n')
+        if self.role == "ARM":
+            data = {"role": "ARM", "gripped": False, "parked": True, **data}
+        self.rx.put(json.dumps(data).encode() + b"\n")
 
     def readline(self):
         try:
-            return self.rx.get(timeout=.05)
+            return self.rx.get(timeout=0.05)
         except queue.Empty:
-            return b''
+            return b""
 
     def close(self):
         self.is_open = False
@@ -59,59 +65,121 @@ class SerialDouble:
 
 class FirmwareReplyTests(unittest.TestCase):
     def setUp(self):
-        self.port = SerialDouble()
-        self.uart = ESPUART()
+        self.port = SerialDouble("ARM")
+        self.uart = ESPUART(role="ARM")
         with patch("comms.esp_uart.serial.Serial", return_value=self.port):
             self.uart.start()
         self.addCleanup(self.uart.stop)
         self.assertEqual(self.port.tx.get(timeout=1), "PING")
 
-    def test_waits_for_matching_completion(self):
-        result = queue.Queue()
-        thread = threading.Thread(target=lambda: result.put(self.uart.send_command({"cmd":"GRIP"}, True)))
-        thread.start()
-        self.assertEqual(self.port.tx.get(timeout=1), "GRIP")
-        self.port.reply(status="ACK", cmd="MOVE")
-        self.port.reply(status="ACK", cmd="GRIP")
-        self.assertRaises(queue.Empty, result.get, timeout=.05)
-        self.port.reply(status="DONE", cmd="GRIP")
-        self.assertTrue(result.get(timeout=1))
-        thread.join(timeout=1)
+    def test_requires_matching_completion(self):
+        req = self.uart.submit({"cmd": "GRAB"})
+        self.port.reply(status="DONE", cmd="DROP")
+        self.port.reply(status="ACK", cmd="GRAB")
+        self.assertFalse(req["event"].wait(0.05))
+        self.port.reply(status="DONE", cmd="GRAB", gripped=True)
+        self.assertTrue(self.uart.wait(req, 1))
+        self.assertTrue(self.uart.gripped)
 
-    def test_silence_disables_further_actuation(self):
-        self.assertFalse(self.uart.send_command({"cmd": "BIN"}, True, timeout=.05))
-        self.assertFalse(self.uart.send_command({"cmd": "GRIP"}))
+    def test_timeout_disables_further_motion(self):
+        self.assertFalse(self.uart.send_command({"cmd": "DOWN"}, True, 0.05))
+        self.assertIsNone(self.uart.submit({"cmd": "GRAB"}))
+
+    def test_wrong_role_cannot_arm(self):
+        drive = ESPUART(role="DRIVE")
+        drive.ESP_BOOT_TIMEOUT = 0.04
+        port = SerialDouble("ARM")
+        with patch("comms.esp_uart.serial.Serial", return_value=port):
+            drive.start()
+        self.assertFalse(drive.ready.is_set())
+        self.assertIsNone(drive.submit({"cmd": "MOVE"}))
 
 
 class PickupTests(unittest.TestCase):
     def setUp(self):
+        demo = patch.object(config, "ESP_ENABLED", False)
+        demo.start()
+        self.addCleanup(demo.stop)
+        self.c = CommsManager()
+        self.c.app.send_message = Mock()
+        self.c.esp.start()
+        self.c.arm.start()
+        self.c.arm.submit = Mock(wraps=self.c.arm.submit)
+        self.c.esp.submit = Mock(wraps=self.c.esp.submit)
         self.ai = Mock()
-        self.comms = Mock()
-        self.comms.mode_changed = threading.Event()
-        self.comms.mode_changed.wait = lambda seconds: self.comms.mode_changed.is_set()
-        self.comms.send_esp_command.return_value = True
-        self.sm = StateMachine(self.comms, self.ai)
-        self.target = {"bbox": [80, 100, 130, 140], "frame": np.zeros((480, 640, 3), np.uint8)}
-        self.sm.current_target = self.target
+        self.ai.run_yolo.return_value = [
+            {"bbox": [2, 3, 16, 18], "frame": np.zeros((20, 20, 3), np.uint8)}
+        ]
         self.ai.classify_crop.return_value = "PAPER"
+        self.sm = StateMachine(self.c, self.ai)
+        self.switch("ARM")
+        self.number = 0
 
-    def commands(self):
-        return [call.args[0]["cmd"] for call in self.comms.send_esp_command.call_args_list]
+    def switch(self, mode):
+        self.c._on_app_mode_change(mode)
+        self.sm.transition_to(*self.c.get_app_mode())
 
-    def test_lost_target_skips_grip(self):
-        self.ai.run_yolo.return_value = []
-        self.sm.handle_busy()
-        self.assertEqual(self.commands(), ["PRE_PICK"])
+    def act(self, action):
+        self.number += 1
+        self.c._on_app_control({"type": "ARM", "id": self.number, "action": action})
+        self.sm.handle_arm(self.c.arm_request)
+        return self.c.app.send_message.call_args.args[0]
 
-    def test_complete_sequence_waits_for_each_stage(self):
-        self.ai.run_yolo.return_value = [self.target]
-        self.sm.handle_busy()
-        self.assertEqual(self.commands(), ["PRE_PICK", "GRIP", "BIN", "DROP", "BIN"])
-        self.assertTrue(all(call.kwargs["wait_for_ack"] for call in self.comms.send_esp_command.call_args_list))
+    def test_manual_jogs_and_release_in_place(self):
+        for action in ("LEFT", "RIGHT", "UP", "DOWN", "GRAB", "UP", "RELEASE"):
+            self.assertTrue(self.act(action)["ok"])
+        self.assertEqual(
+            [call.args[0]["cmd"] for call in self.c.arm.submit.call_args_list],
+            ["LEFT", "RIGHT", "UP", "DOWN", "GRAB", "UP", "RELEASE"],
+        )
+        self.assertFalse(self.c.arm.gripped)
 
-    def test_failed_grip_skips_drop(self):
-        self.ai.run_yolo.return_value = [self.target]
-        self.comms.send_esp_command.side_effect = [True, False]
-        with self.assertRaises(RuntimeError):
-            self.sm.handle_busy()
-        self.assertEqual(self.commands(), ["PRE_PICK", "GRIP"])
+    def test_class_is_bound_at_grab(self):
+        self.act("GRAB")
+        self.ai.classify_crop.return_value = "PLASTIC"
+        self.assertTrue(self.act("DROP")["ok"])
+        self.c.arm.submit.assert_called_with({"cmd": "DROP", "type": "PAPER"})
+        self.assertFalse(self.act("DROP")["ok"])
+
+    def test_unsupported_material_allows_manual_release(self):
+        self.ai.classify_crop.return_value = "METAL"
+        self.act("GRAB")
+        self.assertFalse(self.act("DROP")["ok"])
+        self.switch("ACTIVE")
+        self.assertEqual(self.sm.state, "ARM")
+        self.c._on_app_control({"type": "CONTROL", "action": "FORWARD"})
+        self.assertNotIn("MOVE", [c.args[0]["cmd"] for c in self.c.esp.submit.call_args_list])
+        self.assertTrue(self.act("RELEASE")["ok"])
+
+    def test_disconnecting_during_inference_discards_grab(self):
+        def disconnect(*args):
+            self.c._on_app_mode_change("IDLE")
+            return "PAPER"
+
+        self.ai.classify_crop.side_effect = disconnect
+        self.act("GRAB")
+        self.c.arm.submit.assert_not_called()
+
+    def test_failed_stop_never_enables_arm(self):
+        self.c.esp.ready.clear()
+        self.switch("ARM")
+        self.assertEqual(self.sm.state, "ERROR")
+        self.c._on_app_control({"type": "ARM", "action": "LEFT", "id": 1})
+        self.assertIsNone(self.c.arm_request)
+
+    def test_duplicates_and_overlapping_requests(self):
+        data = {"type": "ARM", "id": 1, "action": "DOWN"}
+        self.c._on_app_control(data)
+        first = self.c.arm_request
+        self.c._on_app_control({**data, "id": 2})
+        self.assertEqual(first, self.c.arm_request)
+        self.sm.handle_arm(first)
+        self.c._on_app_control(data)
+        self.assertIsNone(self.c.arm_request)
+        self.assertEqual(self.c.arm.submit.call_count, 1)
+
+    def test_mode_switch_parks_empty_arm(self):
+        self.act("DOWN")
+        self.switch("ACTIVE")
+        self.assertEqual(self.sm.state, "ACTIVE")
+        self.c.arm.submit.assert_called_with({"cmd": "PARK"})

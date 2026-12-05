@@ -11,13 +11,14 @@ class RobotService {
 
   Future<void> sendMotionCommand(String command) async {
     const actions = {
-      'up': 'FORWARD', 'forward': 'FORWARD',
-      'down': 'BACKWARD', 'back': 'BACKWARD',
-      'left': 'LEFT', 'right': 'RIGHT', 'stop': 'STOP',
+      'up': 'FORWARD',
+      'forward': 'FORWARD',
+      'down': 'BACKWARD',
+      'back': 'BACKWARD',
+      'left': 'LEFT',
+      'right': 'RIGHT',
+      'stop': 'STOP',
     };
     _socket.send({'type': 'CONTROL', 'action': actions[command] ?? 'STOP'});
   }
-
-  // The single-controller protocol has no app-initiated pick command.
-  Future<bool> startCollection() async => false;
 }
