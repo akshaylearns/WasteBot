@@ -1,6 +1,6 @@
 # WasteBot
 
-WasteBot is a final-year hardware project for collecting and sorting dry waste. An operator drives a four-wheel chassis from a Flutter app. A Raspberry Pi 4 uses a camera and two vision models to locate an item and classify its material. A drive ESP32 controls the wheels. A second ESP32 controls the arm, gripper and sorting lid. The mechanism has destinations for **paper** and **plastic**. The classifier also recognizes **metal**, which the operator can release manually.
+WasteBot is a final-year hardware project for collecting and sorting dry waste. An operator drives a four-wheel chassis from a Flutter app. A Raspberry Pi 4 uses a camera and two vision models to locate an item and classify its material. A drive ESP32 controls the wheels. A second ESP32 controls the arm, gripper and sorting lid. The mechanism has destinations for **paper** and **plastic**. The classifier also has a **metal** output. An operator can release such an item manually.
 
 ![Two views of the WasteBot chassis, electronics and bin from the final project report](docs/prototype.jpg)
 
@@ -26,6 +26,19 @@ The app uses newline-delimited JSON over TCP port **5000**. `MODE` selects drive
 | [mobile](mobile/) | Flutter application and tests. Android is the documented phone target. |
 | [training](training/) | Dataset audit, transfer learning and held-out evaluation for both models |
 | [docs](docs/) | Prototype photo, second-ESP study and [LinkedIn post draft](docs/linkedin-post.md) |
+
+### What goes to GitHub
+
+Use this repository as the publishing folder. A Git push sends commits, so the original project archive can stay beside the source. From the repository root, `git ls-tree -r --name-only HEAD` lists the exact files in the current commit. Before committing more work, `git diff --cached --name-status` shows what is staged. To see why a local file is excluded, run `git check-ignore -v -- Mobilenet.zip` with its path.
+
+| Include in Git | Keep local |
+| --- | --- |
+| README, Git configuration files, project photo, design study and LinkedIn draft | `Documents/`, `archive/`, original reports, slides and project ZIPs |
+| Both ESP32 sketches, Pi source and diagnostics, Flutter source, platform projects, assets, tests and dependency lockfile | APKs, app bundles, build folders, SDK caches, virtual environments and machine-specific project files |
+| Training and evaluation scripts, requirements, class map and small evaluation JSON files | `Mobilenet/`, `Mobilenet.zip`, `Yolofinal/`, raw images/labels, checkpoints, experiment outputs and logs. Put additional local datasets under `datasets/`. |
+| `wastebot_pi/ai/yolov8.onnx` and `wastebot_pi/ai/waste_classifier_v2_fp32.tflite`, which the Pi loads at startup | Other detector and classifier weights |
+
+Use Git for the first push. The deployed ONNX file is 103,625,495 bytes (98.82 MiB). GitHub accepts it through Git with a large-file warning. The browser upload limit is 25 MiB and the regular Git limit is 100 MiB. [GitHub file limits](https://docs.github.com/en/repositories/working-with-files/managing-large-files/about-large-files-on-github)
 
 ## Run the app without the robot
 
@@ -79,14 +92,21 @@ The final report lists a Raspberry Pi 4 (8 GB), camera, microSD, four geared DC 
 
 The repository includes both runtime weights. [The ONNX detector](wastebot_pi/ai/yolov8.onnx) accepts one 640 × 640 RGB image scaled to 0–1 and produces one `Waste` class. The report describes YOLOv8n and two material classes in a detector experiment. The later one-class export is the file used by this controller. Material classification comes from [the FP32 MobileNetV2 model](wastebot_pi/ai/waste_classifier_v2_fp32.tflite), using 224 × 224 RGB inputs scaled to 0–1 and output order metal, paper, plastic.
 
-| Evaluation | Result | What was measured |
-| --- | --- | --- |
-| Phase II report, §5.2.2 and saved v2 evaluation | 96.78% on 1,056 images | Image classification. The test split contained 176 metal, 208 paper and 672 plastic examples. [Saved metrics and confusion matrix](training/mobilenet/evaluation_metrics_v2.json) |
-| Desktop replay using the published Pi classifier | 1,634 / 1,670 correct (97.84%) | The available local test folder contained 424 metal, 574 paper and 672 plastic images. This is a different file set from the report. |
-| Same replay after excluding exact duplicates | 1,265 / 1,296 correct (97.61%) | Each test image counted once. Images whose bytes appeared in train or validation were excluded. Keras and the deployed FP32 TFLite model agreed on all 1,670 original predictions. [Replay metrics and confusion matrices](training/mobilenet/archive_replay_metrics.json) |
-| Physical pickup | Success rate unmeasured | The team observed unreliable automatic pickup. Neither image score measures correct-bin deposits. |
+**The project evaluated paper and plastic.** The team had too few suitable metal images to evaluate metal reliably. For the classifier replay we excluded all 424 metal-labeled test files. Predictions still use all three model outputs, so a paper or plastic item predicted as metal counts as an error.
 
-The local archives contain **312 distinct image hashes shared by train and test for MobileNet and 317 for YOLO**. Byte comparisons can still miss related photos of the same object. A four-image test exercised the deployed YOLO export and evaluator. A representative, independently split detector benchmark is still needed. [Transfer-learning commands, split audit and model testing](training/README.md)
+| Archive test selection | MobileNetV2 material accuracy | YOLOv8 waste localization · mAP50 / mAP50–95 |
+| --- | --- | --- |
+| All eligible test images | 1,220 / 1,246 (97.91%) | 0.8534 / 0.6863 on 1,293 images |
+| One copy per distinct file, excluding train and validation matches | 987 / 1,008 (97.92%) | 0.8516 / 0.6835 on 1,273 images |
+| One image per apparent source photo, excluding groups shared with train or validation | **87 / 94 (92.55%)** | **0.8864 / 0.7256 on 679 images** |
+
+The last row also groups re-encoded variants by their export filenames. MobileNet correctly classified **38 of 41 paper** and **49 of 53 plastic** images in that subset. Keras and the deployed TFLite model agreed on every eligible image. YOLO metrics score the location of paper and plastic objects as one `Waste` class. The filtered detector subset contained 1,969 annotated boxes. [Classifier results](training/mobilenet/archive_replay_metrics.json) · [Detector results](training/yolo/archive_replay_metrics.json)
+
+To recover the detector's evaluation scope, we matched the one-class test images and annotation coordinates to the original material labels. The source YAML defines paper and plastic. We excluded 393 of 1,686 images containing an undocumented class ID, `22`. Its material is unknown. The remaining test images all contain waste, so this evaluation gives no empty-floor false-alarm rate.
+
+**Historical figure.** The saved classifier confusion matrix includes metal and gives 1,022 / 1,056 (96.78%) across all three rows. Its paper and plastic rows give 848 / 880 (96.36%). These figures are arithmetic checks of the historical record. Its exact image list is unavailable. [Original metrics](training/mobilenet/evaluation_metrics_v2.json)
+
+The current archive contains train/test duplicates for both models. Filename grouping can miss different views of the same item, and the archived folders do not establish the full training history of the deployed weights. These scores describe the available images. Pickup and correct-bin delivery rates still require physical trials. [Reproduction commands and split audit](training/README.md)
 
 The ONNX file identifies its upstream Ultralytics license as AGPL-3.0. [Ultralytics licensing](https://www.ultralytics.com/license)
 

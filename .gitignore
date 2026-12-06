@@ -2,12 +2,13 @@
 /archive/
 /Documents/
 /Mobilenet/
-/Mobilenet.zip
+*.zip
 /Yolofinal/
+/datasets/
 
 # Ultralytics local runtime settings
 /Ultralytics/
-/yolov8*.pt
+/runs/
 
 # Generated files and local environments
 __pycache__/
@@ -18,6 +19,8 @@ build/
 .gradle/
 .cxx/
 *.log
+*.apk
+*.aab
 /mobile/analysis_output.txt
 /mobile/issues.txt
 /wastebot_pi/*.jpg
@@ -25,14 +28,12 @@ build/
 /training/**/Dataset/
 /training/**/WasteDataset/
 /training/**/runs/
-/training/**/*.pt
-/training/**/*.keras
-/training/**/*.tflite
-/training/**/*.onnx
-
-# Alternative checkpoints from earlier experiments
-/wastebot_pi/ai/*.keras
-/wastebot_pi/ai/*.pt
-/wastebot_pi/ai/yolov8n.onnx
-/wastebot_pi/ai/mobilenetclassifier.tflite
-/wastebot_pi/ai/waste_classifier_mobilenet_int8.tflite
+# Only the two weights loaded by the Pi belong in the repository.
+*.pt
+*.pth
+*.h5
+*.keras
+*.onnx
+*.tflite
+!wastebot_pi/ai/yolov8.onnx
+!wastebot_pi/ai/waste_classifier_v2_fp32.tflite

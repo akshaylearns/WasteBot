@@ -1,0 +1,70 @@
+{
+  "split": "test",
+  "model": "yolov8.onnx",
+  "model_sha256": "a5473a3f54729175586407a2c4c989f2fedc5e56246aca313e5c209608185596",
+  "classes": [
+    "Waste"
+  ],
+  "ultralytics_version": "8.3.235",
+  "image_size": 640,
+  "confidence_floor": 0.001,
+  "nms_iou": 0.7,
+  "max_detections": 300,
+  "images": 1293,
+  "boxes": 3331,
+  "mAP50": 0.8533780169545788,
+  "mAP50_95": 0.6863466152221867,
+  "precision": 0.8559044286839415,
+  "recall": 0.7774751318740283,
+  "manifest_sha256": {
+    "train": "32f333bd401f7ba0d901470f8bae82ed4abf75a50afd27782776b9eb8317f2e1",
+    "valid": "04305c7a972a9587f44387d555506b090239726fc306e87fc521df725ac6a91a",
+    "test": "56c46e0d66f076fdb52238f9b247b96489adb8470d7e732bfe9afa310622890e",
+    "test_labels": "d8452a60f225cc03311df5667a056e9b1fca5cd1d1ae3db0088156bf243044fd"
+  },
+  "annotations": {
+    "annotation_rows": 3332,
+    "polygon_rows": 1583,
+    "background_images": 0,
+    "mixed_images": 7
+  },
+  "material_selection": {
+    "source_classes": {
+      "0": "paper",
+      "1": "plastic"
+    },
+    "archive_test_images": 1686,
+    "eligible_images": 1293,
+    "images_with_out_of_scope_ids": 393,
+    "out_of_scope_annotation_rows_by_id": {
+      "22": 740
+    },
+    "unmatched_or_ambiguous_images": 0,
+    "source_material_manifest_sha256": "a3f04611a7996404a14b184fc19c17c0266f43f206849daf9de1df7cb7b16ceb"
+  },
+  "subsets": {
+    "exact": {
+      "images": 1273,
+      "boxes": 3239,
+      "mAP50": 0.8515891275837539,
+      "mAP50_95": 0.6834746572487314,
+      "precision": 0.8547505221411685,
+      "recall": 0.7757856326867515
+    },
+    "source": {
+      "images": 679,
+      "boxes": 1969,
+      "mAP50": 0.8863605391206743,
+      "mAP50_95": 0.7255800596285967,
+      "precision": 0.874560905429589,
+      "recall": 0.8002393551441117
+    }
+  },
+  "onnx_runtime": {
+    "version": "1.24.4",
+    "providers": [
+      "DmlExecutionProvider",
+      "CPUExecutionProvider"
+    ]
+  }
+}
