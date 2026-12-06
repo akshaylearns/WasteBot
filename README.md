@@ -4,7 +4,9 @@ WasteBot is a final-year hardware project for collecting and sorting dry waste. 
 
 ![Two views of the WasteBot chassis, electronics and bin from the final project report](docs/prototype.jpg)
 
-**Prototype status.** The team built the chassis and documented the phone-to-Pi connection. The single-ESP automatic pickup was unreliable on the physical prototype. The current software gives the operator direct control of pickup through live video and uses a fixed pose for basket delivery. Both new firmwares have compiled. Physical grasp, direction signs, servo limits and basket alignment need bench verification. The earlier single-controller version is available at Git commit `5824f4c`. [Design background and bench plan](docs/pickup-study.md)
+**Prototype status.** The team built the chassis and documented the phone-to-Pi connection. The single-ESP automatic pickup was unreliable on the physical prototype. The current software gives the operator direct control of pickup through live video and uses a fixed pose for basket delivery. Both ESP32 sketches compile. Physical grasp, direction of travel for each joint, servo limits and basket alignment need bench verification. The earlier single-controller version is available at Git commit `5824f4c`. [Design background and bench plan](docs/pickup-study.md)
+
+[Model evaluation results](#model-evaluation-results) · [Run the app without the robot](#run-the-app-without-the-robot) · [Hardware setup](#bring-up-the-hardware) · [What goes to GitHub](#what-goes-to-github)
 
 ## Pick up and sort an item
 
@@ -24,7 +26,7 @@ The app uses newline-delimited JSON over TCP port **5000**. `MODE` selects drive
 | [wastebot_esp32](wastebot_esp32/) | Drive ESP32 Arduino sketch and TB6612FNG motor control |
 | [wastebot_arm_esp32](wastebot_arm_esp32/) | Arm ESP32 Arduino sketch, bounded joint jogs, gripper and fixed basket pose |
 | [mobile](mobile/) | Flutter application and tests. Android is the documented phone target. |
-| [training](training/) | Dataset audit, transfer learning and held-out evaluation for both models |
+| [training](training/) | Dataset audit, transfer learning and test-set evaluation for both models |
 | [docs](docs/) | Prototype photo, second-ESP study and [LinkedIn post draft](docs/linkedin-post.md) |
 
 ### What goes to GitHub
@@ -88,31 +90,52 @@ The final report lists a Raspberry Pi 4 (8 GB), camera, microSD, four geared DC 
 
 5. **Phone.** Enter the Pi’s LAN IP and port `5000`. Start in Standby and select **Activate** for steering and video. Stop and disconnect returns the Pi to Idle, and the app can reconnect. Use Ctrl+C in the Pi terminal to end the process. If the camera falls back to the labeled mock image, check the camera connection before attempting a vision trial.
 
-## Vision models and evidence
+## Model evaluation results
 
-The repository includes both runtime weights. [The ONNX detector](wastebot_pi/ai/yolov8.onnx) accepts one 640 × 640 RGB image scaled to 0–1 and produces one `Waste` class. The report describes YOLOv8n and two material classes in a detector experiment. The later one-class export is the file used by this controller. Material classification comes from [the FP32 MobileNetV2 model](wastebot_pi/ai/waste_classifier_v2_fp32.tflite), using 224 × 224 RGB inputs scaled to 0–1 and output order metal, paper, plastic.
+**Paper and plastic were the two evaluated materials.** The team had too few suitable metal images to evaluate that material reliably. The Pi uses YOLOv8 to locate waste in a frame and MobileNetV2 to classify the crop. Each model was evaluated on its own archived test set.
 
-**The project evaluated paper and plastic.** The team had too few suitable metal images to evaluate metal reliably. For the classifier replay we excluded all 424 metal-labeled test files. Predictions still use all three model outputs, so a paper or plastic item predicted as metal counts as an error.
+Both archives contain copies of test photos in the training or validation folders. The tables show all eligible test images, then two increasingly strict selections. The **Exact files** row keeps one copy per file hash and removes hashes seen in training or validation. The **Source photos** row also groups re-encoded variants by their export filenames and removes groups shared with either split. This last row is the figure we report for the project. Filenames can miss different views of the same item, and the original training image lists for the deployed weights are unavailable. [Split audit and reproduction commands](training/README.md)
 
-| Archive test selection | MobileNetV2 material accuracy | YOLOv8 waste localization · mAP50 / mAP50–95 |
-| --- | --- | --- |
-| All eligible test images | 1,220 / 1,246 (97.91%) | 0.8534 / 0.6863 on 1,293 images |
-| One copy per distinct file, excluding train and validation matches | 987 / 1,008 (97.92%) | 0.8516 / 0.6835 on 1,273 images |
-| One image per apparent source photo, excluding groups shared with train or validation | **87 / 94 (92.55%)** | **0.8864 / 0.7256 on 679 images** |
+### MobileNetV2 material classification
 
-The last row also groups re-encoded variants by their export filenames. MobileNet correctly classified **38 of 41 paper** and **49 of 53 plastic** images in that subset. Keras and the deployed TFLite model agreed on every eligible image. YOLO metrics score the location of paper and plastic objects as one `Waste` class. The filtered detector subset contained 1,969 annotated boxes. [Classifier results](training/mobilenet/archive_replay_metrics.json) · [Detector results](training/yolo/archive_replay_metrics.json)
+The FP32 classifier takes a 224 × 224 RGB image scaled to 0–1. Its three outputs are ordered metal, paper, plastic. For each test image the evaluator scores the highest-probability output. On the rover, a material prediction must also reach 0.70 confidence to select a basket. All 424 metal-labeled test files were excluded. A paper or plastic item predicted as metal counts as an error. The archived Keras model and the deployed TFLite model agreed on all 1,246 eligible images. [Deployed classifier](wastebot_pi/ai/waste_classifier_v2_fp32.tflite) · [Classifier results and confusion matrices](training/mobilenet/archive_replay_metrics.json)
 
-To recover the detector's evaluation scope, we matched the one-class test images and annotation coordinates to the original material labels. The source YAML defines paper and plastic. We excluded 393 of 1,686 images containing an undocumented class ID, `22`. Its material is unknown. The remaining test images all contain waste, so this evaluation gives no empty-floor false-alarm rate.
+| Test selection | Correct / images | Accuracy | Macro precision | Macro recall | Macro F1 |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| All eligible images | 1,220 / 1,246 | 97.91% | 98.42% | 97.95% | 98.18% |
+| Exact files | 987 / 1,008 | 97.92% | 98.46% | 97.95% | 98.20% |
+| Source photos | 87 / 94 | **92.55%** | 95.34% | 92.57% | **93.91%** |
 
-**Historical figure.** The saved classifier confusion matrix includes metal and gives 1,022 / 1,056 (96.78%) across all three rows. Its paper and plastic rows give 848 / 880 (96.36%). These figures are arithmetic checks of the historical record. Its exact image list is unavailable. [Original metrics](training/mobilenet/evaluation_metrics_v2.json)
+Precision measures how often a prediction of a material was correct. Recall measures how many images of that material the classifier identified. F1 is their harmonic mean. Each macro score gives paper and plastic equal weight. The table below shows all 94 source photos, grouped by their actual label.
 
-The current archive contains train/test duplicates for both models. Filename grouping can miss different views of the same item, and the archived folders do not establish the full training history of the deployed weights. These scores describe the available images. Pickup and correct-bin delivery rates still require physical trials. [Reproduction commands and split audit](training/README.md)
+| Actual material | Images | Predicted metal | Predicted paper | Predicted plastic | Precision | Recall | F1 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Paper | 41 | 2 | 38 | 1 | 92.68% | 92.68% | 92.68% |
+| Plastic | 53 | 1 | 3 | 49 | 98.00% | 92.45% | 95.15% |
 
-The ONNX file identifies its upstream Ultralytics license as AGPL-3.0. [Ultralytics licensing](https://www.ultralytics.com/license)
+**Historical result.** An earlier saved confusion matrix gives 1,022 / 1,056 (96.78%) across three material rows, including metal. Its paper and plastic rows alone give 848 / 880 (96.36%). The original image list for that run is unavailable. [Original metrics](training/mobilenet/evaluation_metrics_v2.json)
+
+### YOLOv8 waste detection
+
+The deployed ONNX detector takes a 640 × 640 RGB image scaled to 0–1 and draws boxes for one class, `Waste`. The report also describes an earlier two-material YOLOv8n experiment. The results below measure how well the deployed detector locates paper and plastic objects. We matched the one-class annotations to the original material labels and excluded 393 of 1,686 test images containing an undocumented class ID, `22`. Its material is unknown. [Deployed detector](wastebot_pi/ai/yolov8.onnx) · [Detector results](training/yolo/archive_replay_metrics.json)
+
+| Test selection | Images | Labeled objects | Precision | Recall | mAP50 | mAP50–95 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| All eligible images | 1,293 | 3,331 | 0.8559 | 0.7775 | 0.8534 | 0.6863 |
+| Exact files | 1,273 | 3,239 | 0.8548 | 0.7758 | 0.8516 | 0.6835 |
+| Source photos | 679 | 1,969 | 0.8746 | 0.8002 | **0.8864** | **0.7256** |
+
+Detector scores range from 0 to 1. Precision is the fraction of predicted boxes that match a labeled object. Recall is the fraction of labeled objects found. Both are reported at the confidence threshold selected by the evaluator for best F1. Mean average precision at 0.50 (mAP50) summarizes the precision–recall curve when a match requires an intersection over union (IoU) of at least 0.50 between the predicted and labeled boxes. mAP50–95 averages that measure over ten IoU thresholds from 0.50 to 0.95. [Ultralytics validation metrics](https://docs.ultralytics.com/modes/val/)
+
+Every eligible detector test image contains waste. Measuring false alarms on an empty floor requires background scenes. Measuring physical grasp and correct-bin delivery rates requires trials on the rover. The ONNX file identifies its upstream Ultralytics license as AGPL-3.0. [Ultralytics licensing](https://www.ultralytics.com/license)
 
 ## Software checks
 
-From `wastebot_pi/`, run `python -m unittest -v test_regressions` with runtime dependencies installed. From `mobile/`, run `flutter analyze`, `flutter test` and `flutter build apk --debug`. The checks exercise role identification, completion replies, mode changes, stale requests, manual release, class-dependent drop and phone controls.
+| Run from | Command | What it checks |
+| --- | --- | --- |
+| Repository root | `python -m unittest discover -s training -p test_evaluation.py -v` | Duplicate filtering, material label matching and mixed box/polygon annotations |
+| `wastebot_pi/` with runtime dependencies installed | `python -m unittest -v test_regressions` | Controller roles, phone reconnection, manual release and class-dependent basket delivery |
+| `mobile/` after `flutter pub get` | `flutter analyze`, `flutter test`, then `flutter build apk --debug` | Dart analysis, phone controls and Android debug build |
 
 A desktop integration run used the bundled detector and classifier on an archived image, with both ESP32s simulated. The Pi identified plastic, served a decodable camera frame in Arm mode, acknowledged all four jogs, Grab, Release and the fixed drop, and returned to Idle on disconnect. For a physical bench trial, first confirm that driving is locked in Arm mode, then try each direction unloaded and verify both basket routes with lightweight samples. Count successful lifts and correct-bin deposits separately.
 
