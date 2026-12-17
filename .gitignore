@@ -4,7 +4,8 @@
 /Mobilenet/
 *.zip
 /Yolofinal/
-/datasets/
+/datasets/*
+!/datasets/mobilenet/
 
 # Ultralytics local runtime settings
 /Ultralytics/

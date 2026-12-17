@@ -37,10 +37,12 @@ Use this repository as the publishing folder. A Git push sends commits, so the o
 | --- | --- |
 | README, Git configuration files, project photo, design study and LinkedIn draft | `Documents/`, `archive/`, original reports, slides and project ZIPs |
 | Both ESP32 sketches, Pi source and diagnostics, Flutter source, platform projects, assets, tests and dependency lockfile | APKs, app bundles, build folders, SDK caches, virtual environments and machine-specific project files |
-| Training and evaluation scripts, requirements, class map and small evaluation JSON files | `Mobilenet/`, `Mobilenet.zip`, `Yolofinal/`, raw images/labels, checkpoints, experiment outputs and logs. Put additional local datasets under `datasets/`. |
+| Training and evaluation scripts, requirements, class map, evaluation JSON files and `datasets/mobilenet/` | `Mobilenet/`, `Mobilenet.zip`, `Yolofinal/`, raw images/labels, checkpoints, experiment outputs and logs. Put additional local datasets under `datasets/`. |
 | `wastebot_pi/ai/yolov8.onnx` and `wastebot_pi/ai/waste_classifier_v2_fp32.tflite`, which the Pi loads at startup | Other detector and classifier weights |
 
 Use Git for the first push. The deployed ONNX file is 103,625,495 bytes (98.82 MiB). GitHub accepts it through Git with a large-file warning. The browser upload limit is 25 MiB and the regular Git limit is 100 MiB. [GitHub file limits](https://docs.github.com/en/repositories/working-with-files/managing-large-files/about-large-files-on-github)
+
+The repository includes the [MobileNet training, validation and test images](datasets/mobilenet/) with the original Roboflow attribution and CC BY 4.0 notice. Use `--data datasets/mobilenet` with the MobileNet training and evaluation commands. The archived YOLO datasets remain local because their source and redistribution terms could not be verified. The detector training and evaluation scripts document the required YOLO dataset layout. [Training instructions](training/README.md)
 
 ## Run the app without the robot
 

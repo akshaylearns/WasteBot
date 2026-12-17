@@ -8,4 +8,6 @@ Our evaluation focused on paper and plastic because we had too few suitable meta
 
 WasteBot was a team project by Akshay Deepak Sudarshana, Athul Sathyan, Bhagya Lekshmi S and Christy Shiju George, guided by Dr. Ram Mohan N R.
 
+Project code and MobileNet dataset: https://github.com/akshaylearns/WasteBot
+
 #EmbeddedSystems #Robotics #ComputerVision #FinalYearProject
